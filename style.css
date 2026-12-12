@@ -66,3 +66,13 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
 footer{text-align:center;margin-top:28px}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:13px}
 .li{white-space:nowrap}
+.pipe .now{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;margin:-2px 0 8px}
+.pipe .now b{color:var(--accent)} .pipe .now span{color:var(--muted);font-size:13px;text-align:right}
+.steps i{height:20px;border-radius:5px;font-style:normal;font-size:11px;line-height:20px;text-align:center;color:var(--muted)}
+.steps i.done,.steps i.cur{color:#fff;font-weight:600}
+.pipe details{margin-top:8px;font-size:13px;color:var(--muted)}
+.pipe summary{cursor:pointer}
+.stagelist{margin:6px 0 0;padding-left:22px;display:grid;gap:2px}
+.stagelist li.done{color:var(--ink)} .stagelist li.done::marker{color:var(--accent)}
+.stagelist li.cur{color:var(--ink);font-weight:700} .stagelist li.cur::after{content:"  ← şu an";color:var(--pend);font-weight:600}
+.hint{margin:-4px 4px 8px;font-size:13px;color:var(--muted)}

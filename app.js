@@ -109,9 +109,14 @@ function render(d) {
 
   $('#pipeline').innerHTML = d.packages.map(p => {
     const i = stageOf(p.status);
-    const steps = STAGES.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'cur' : ''}"></i>`).join('');
-    return `<div class="pipe"><div class="t"><b>${esc(p.package)} · ${esc(p.name)}</b><span>${i >= 0 ? STAGES[i][0] : esc(p.status || '—')}</span></div>
-      <div class="steps">${steps}</div><small>Excel durumu: ${esc(p.status || '—')}</small></div>`;
+    const steps = STAGES.map(([n], j) => `<i class="${j < i ? 'done' : j === i ? 'cur' : ''}" title="${n}">${j + 1}</i>`).join('');
+    const now = i >= 0 ? `<b>${i + 1}/9 · ${STAGES[i][0]}</b>` : `<b>Aşama belirlenemedi</b>`;
+    const next = i >= 0 && i < STAGES.length - 1 ? `Sıradaki: ${STAGES[i + 1][0]}` : (i === STAGES.length - 1 ? 'Son aşama' : '');
+    const list = STAGES.map(([n], j) => `<li class="${j < i ? 'done' : j === i ? 'cur' : ''}">${n}</li>`).join('');
+    return `<div class="pipe"><div class="t"><b>${esc(p.package)} · ${esc(p.name)}</b></div>
+      <div class="now">${now}<span>${next}</span></div>
+      <div class="steps">${steps}</div>
+      <details><summary>Tüm aşamalar · Excel durumu: ${esc(p.status || '—')}</summary><ol class="stagelist">${list}</ol></details></div>`;
   }).join('');
 
   $('#bars').innerHTML = d.packages.map(p => {

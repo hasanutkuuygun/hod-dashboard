@@ -1,5 +1,5 @@
 // Uygulama kabuğu önbellekten, veri ağdan (çevrimdışıyken son veri).
-const VERSION = 'hod-v1';
+const VERSION = 'hod-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
