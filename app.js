@@ -1,0 +1,159 @@
+'use strict';
+const STAGES = [
+  ['Hazırlık', /not started|planned|hazırl|prep|draft/i],
+  ['ITT hazırlanıyor', /itt|tender doc|package prep/i],
+  ['RFQ gönderildi', /rfq (issued|sent)|issued|tender (open|issued)/i],
+  ['Klarifikasyon', /clarif|klarif|q&a|query/i],
+  ['Teklifler alındı', /offers? (received|in)|bids? (received|in)|closed/i],
+  ['Teknik değerlendirme', /tech.*eval|tbe|teknik/i],
+  ['Ticari değerlendirme', /comm.*eval|cbe|ticari|negotiat|müzakere/i],
+  ['Öneri / onay', /recommend|award|approv|onay/i],
+  ['Sipariş (PO)', /\bpo\b|purchase order|order placed|sipariş|contract signed/i],
+];
+const KEY_STORE = 'hod-key';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const day = s => s ? new Date(s + 'T00:00:00') : null;
+const fmt = s => s ? day(s).toLocaleDateString('tr-TR', {day:'2-digit', month:'short', year:'numeric'}) : '—';
+const daysTo = s => Math.round((day(s) - today()) / 864e5);
+
+function stateOf(r) {
+  if (r.offer_date) return 'offer';
+  const b = r.bid_intent || '';
+  if (/no\b|declin|regret|katılmıyor/i.test(b)) return 'no';
+  if (/yes|will bid|confirm|katılacak/i.test(b)) return 'yes';
+  return 'pend';
+}
+const STATE_TR = {offer:'Teklif geldi', yes:'Katılacak', pend:'Bekleniyor', no:'Katılmıyor'};
+function stageOf(status) {
+  let idx = -1;
+  STAGES.forEach(([, re], i) => { if (re.test(status || '')) idx = i; });
+  return idx;
+}
+
+// --- şifre çözme -----------------------------------------------------------
+let ENC = null;
+async function loadEnc() {
+  const r = await fetch('data/data.enc.json', {cache: 'no-store'});
+  if (!r.ok) throw new Error('Veri dosyası alınamadı (' + r.status + ')');
+  ENC = await r.json();
+}
+async function deriveKey(pw) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:b64(ENC.salt), iterations:ENC.iter}, base, 256);
+  return new Uint8Array(bits);
+}
+async function decrypt(raw) {
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(ENC.iv)}, key, b64(ENC.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+const toHex = u => Array.from(u, x => x.toString(16).padStart(2,'0')).join('');
+const fromHex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x,16)));
+
+async function start() {
+  try { await loadEnc(); } catch (e) { showLock(e.message); return; }
+  const saved = localStorage.getItem(KEY_STORE) || sessionStorage.getItem(KEY_STORE);
+  if (saved) {
+    try { const s = JSON.parse(saved); if (s.salt === ENC.salt) { render(await decrypt(fromHex(s.k))); return; } } catch {}
+    localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE);
+  }
+  showLock();
+}
+function showLock(msg) { $('#app').hidden = true; $('#lock').hidden = false; $('#err').textContent = msg || ''; }
+$('#unlock').addEventListener('submit', async e => {
+  e.preventDefault(); $('#err').textContent = '';
+  try {
+    if (!ENC) await loadEnc();
+    const raw = await deriveKey($('#pw').value);
+    const data = await decrypt(raw);
+    const store = $('#remember').checked ? localStorage : sessionStorage;
+    store.setItem(KEY_STORE, JSON.stringify({salt: ENC.salt, k: toHex(raw)}));
+    $('#pw').value = ''; render(data);
+  } catch { $('#err').textContent = 'Şifre hatalı.'; }
+});
+$('#logout').addEventListener('click', () => { localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE); location.reload(); });
+$('#refresh').addEventListener('click', () => location.reload());
+
+// --- çizim -----------------------------------------------------------------
+let DATA = null;
+function render(d) {
+  DATA = d;
+  $('#lock').hidden = true; $('#app').hidden = false; $('#refresh').hidden = false;
+  const ex = new Date(d.exported);
+  $('#updated').textContent = 'Excel aktarımı: ' + ex.toLocaleString('tr-TR', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+  const rfq = d.rfq.map(r => ({...r, st: stateOf(r)}));
+  const cnt = k => rfq.filter(r => r.st === k).length;
+
+  $('#kpis').innerHTML = [
+    [d.packages.length, 'Paket'], [rfq.length, 'Gönderilen RFQ'], [cnt('yes') + cnt('offer'), 'Katılım teyidi'],
+    [cnt('offer'), 'Gelen teklif'], [cnt('pend'), 'Yanıt bekleniyor'],
+  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  // Uyarılar: paket bazında gruplanır
+  const al = [];
+  for (const p of d.packages) {
+    const rows = rfq.filter(r => r.package === p.package);
+    const open = rows.filter(r => r.st === 'pend' || r.st === 'yes');
+    const late = open.filter(r => r.closing && daysTo(r.closing) < 0);
+    const soon = open.filter(r => r.closing && daysTo(r.closing) >= 0 && daysTo(r.closing) <= 3);
+    const intent = rows.filter(r => r.st === 'pend' && r.rfq_date && (Date.now() - day(r.rfq_date)) > 48 * 36e5);
+    const names = a => a.map(r => esc(r.vendor)).join(', ');
+    if (late.length) al.push(['red', `<b>${esc(p.package)}</b> kapanış geçti, teklif yok (${late.length}): ${names(late)}`]);
+    if (soon.length) al.push(['', `<b>${esc(p.package)}</b> kapanışa ${daysTo(soon[0].closing)} gün (${fmt(soon[0].closing)}), ${soon.length} teklif bekleniyor`]);
+    if (intent.length) al.push(['', `<b>${esc(p.package)}</b> katılım teyidi 48 saati geçti (${intent.length}): ${names(intent)}`]);
+  }
+  $('#alerts').innerHTML = al.length ? al.map(([c, t]) => `<li class="${c}">${t}</li>`).join('') : '<li class="ok">Açık uyarı yok.</li>';
+
+  $('#pipeline').innerHTML = d.packages.map(p => {
+    const i = stageOf(p.status);
+    const steps = STAGES.map((_, j) => `<i class="${j < i ? 'done' : j === i ? 'cur' : ''}"></i>`).join('');
+    return `<div class="pipe"><div class="t"><b>${esc(p.package)} · ${esc(p.name)}</b><span>${i >= 0 ? STAGES[i][0] : esc(p.status || '—')}</span></div>
+      <div class="steps">${steps}</div><small>Excel durumu: ${esc(p.status || '—')}</small></div>`;
+  }).join('');
+
+  $('#bars').innerHTML = d.packages.map(p => {
+    const rows = rfq.filter(r => r.package === p.package), n = rows.length || 1;
+    const seg = ['offer','yes','pend','no'].map(k => { const c = rows.filter(r => r.st === k).length;
+      return c ? `<span class="s-${k}" style="width:${c / n * 100}%" title="${STATE_TR[k]}: ${c}"></span>` : ''; }).join('');
+    return `<div class="bar"><div class="t"><span>${esc(p.package)} · ${esc(p.name)}</span><span>${rows.filter(r => r.st === 'offer').length}/${rows.length} teklif</span></div><div class="track">${seg}</div></div>`;
+  }).join('');
+
+  $('#pkgList').innerHTML = d.packages.map(p => {
+    const rows = rfq.filter(r => r.package === p.package);
+    const dl = closing => closing ? `${fmt(closing)} (${daysTo(closing) >= 0 ? daysTo(closing) + ' gün kaldı' : -daysTo(closing) + ' gün geçti'})` : '—';
+    return `<div class="card"><div class="h"><b>${esc(p.package)} · ${esc(p.name)}</b><span class="pill" style="background:var(--accent)">${esc(p.status || '—')}</span></div>
+      <dl><dt>Disiplin</dt><dd>${esc(p.discipline || '—')}</dd><dt>RFQ</dt><dd>${fmt(p.rfq_date)}</dd>
+      <dt>Kapanış</dt><dd>${dl(p.closing)}</dd><dt>Tedarikçi</dt><dd>${rows.length} (${rows.filter(r => r.st === 'offer').length} teklif)</dd>
+      ${p.budget_usd != null ? `<dt>Bütçe</dt><dd>${Number(p.budget_usd).toLocaleString('tr-TR')} USD</dd>` : ''}
+      ${p.notes ? `<dt>Not</dt><dd>${esc(p.notes)}</dd>` : ''}</dl></div>`;
+  }).join('');
+
+  const fp = $('#fPkg');
+  fp.innerHTML = '<option value="">Tüm paketler</option>' + d.packages.map(p => `<option value="${esc(p.package)}">${esc(p.package)} · ${esc(p.name)}</option>`).join('');
+  const drawRfq = () => {
+    const rows = rfq.filter(r => (!fp.value || r.package === fp.value) && (!$('#fState').value || r.st === $('#fState').value));
+    $('#rfqList').innerHTML = rows.map(r => `<div class="card"><div class="h"><b>${esc(r.vendor)}</b><span class="pill s-${r.st}">${STATE_TR[r.st]}</span></div>
+      <dl><dt>Paket</dt><dd>${esc(r.package)} · ${esc(r.package_name)}</dd><dt>RFQ</dt><dd>${fmt(r.rfq_date)}</dd><dt>Kapanış</dt><dd>${fmt(r.closing)}</dd>
+      <dt>Bid intent</dt><dd>${esc(r.bid_intent)}</dd><dt>Teklif</dt><dd>${esc(r.offer_status)}${r.offer_date ? ' · ' + fmt(r.offer_date) : ''}</dd>
+      ${r.notes ? `<dt>Not</dt><dd>${esc(r.notes)}</dd>` : ''}</dl></div>`).join('') || '<p>Kayıt yok.</p>';
+  };
+  fp.onchange = drawRfq; $('#fState').onchange = drawRfq; drawRfq();
+
+  const vendors = [...new Map(rfq.map(r => [r.vendor_id, r.vendor])).entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  $('#matrix').innerHTML = `<thead><tr><th>Tedarikçi</th>${d.packages.map(p => `<th title="${esc(p.name)}">${esc(p.package)}</th>`).join('')}</tr></thead><tbody>` +
+    vendors.map(([id, name]) => `<tr><td>${esc(name)}</td>${d.packages.map(p => {
+      const r = rfq.find(x => x.vendor_id === id && x.package === p.package);
+      return `<td><span class="sw s-${r ? r.st : 'none'}" title="${r ? STATE_TR[r.st] : 'RFQ yok'}"></span></td>`; }).join('')}</tr>`).join('') + '</tbody>';
+}
+
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.hidden = t.id !== 'tab-' + b.dataset.tab);
+  window.scrollTo({top: 0});
+}));
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+start();

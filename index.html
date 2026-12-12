@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f2a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HOD Satınalma">
+<title>Hod Maden Satınalma</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Hod Maden · Satınalma</h1>
+    <p class="sub" id="updated">—</p>
+  </div>
+  <button id="refresh" class="icon-btn" aria-label="Yenile" hidden>↻</button>
+</header>
+
+<section id="lock" class="lock" hidden>
+  <form id="unlock">
+    <h2>Giriş</h2>
+    <p>Veriler şifreli. Bu cihazda bir kez şifre girmen yeterli.</p>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Şifre" required>
+    <label class="chk"><input id="remember" type="checkbox" checked> Bu cihazda hatırla</label>
+    <button type="submit">Aç</button>
+    <p id="err" class="err" role="alert"></p>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="ozet" aria-selected="true">Özet</button>
+    <button role="tab" data-tab="paketler">Paketler</button>
+    <button role="tab" data-tab="rfq">RFQ Log</button>
+    <button role="tab" data-tab="matris">Matris</button>
+  </nav>
+
+  <div class="tab" id="tab-ozet">
+    <div class="kpis" id="kpis"></div>
+    <h2>Uyarılar</h2>
+    <ul class="alerts" id="alerts"></ul>
+    <h2>Aşama hattı</h2>
+    <div id="pipeline"></div>
+    <h2>Paket bazında yanıtlar</h2>
+    <div id="bars"></div>
+    <div class="legend"><span class="li"><span class="sw s-offer"></span>Teklif geldi </span><span class="li"><span class="sw s-yes"></span>Katılacak </span><span class="li"><span class="sw s-pend"></span>Bekleniyor </span><span class="li"><span class="sw s-no"></span>Katılmıyor</span></div>
+  </div>
+
+  <div class="tab" id="tab-paketler" hidden><div id="pkgList" class="cards"></div></div>
+
+  <div class="tab" id="tab-rfq" hidden>
+    <div class="filters">
+      <select id="fPkg"><option value="">Tüm paketler</option></select>
+      <select id="fState">
+        <option value="">Tüm durumlar</option>
+        <option value="offer">Teklif geldi</option>
+        <option value="yes">Katılacak</option>
+        <option value="pend">Bekleniyor</option>
+        <option value="no">Katılmıyor</option>
+      </select>
+    </div>
+    <div id="rfqList" class="cards"></div>
+  </div>
+
+  <div class="tab" id="tab-matris" hidden>
+    <div class="scroll"><table id="matrix" class="matrix"></table></div>
+    <div class="legend"><span class="li"><span class="sw s-offer"></span>Teklif </span><span class="li"><span class="sw s-yes"></span>Katılacak </span><span class="li"><span class="sw s-pend"></span>Bekleniyor </span><span class="li"><span class="sw s-no"></span>Katılmıyor </span><span class="li"><span class="sw s-none"></span>RFQ yok</span></div>
+  </div>
+
+  <footer><button id="logout" class="link">Bu cihazda çıkış yap</button></footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
