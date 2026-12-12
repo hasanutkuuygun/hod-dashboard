@@ -76,3 +76,19 @@ footer{text-align:center;margin-top:28px}
 .stagelist li.done{color:var(--ink)} .stagelist li.done::marker{color:var(--accent)}
 .stagelist li.cur{color:var(--ink);font-weight:700} .stagelist li.cur::after{content:"  ← şu an";color:var(--pend);font-weight:600}
 .hint{margin:-4px 4px 8px;font-size:13px;color:var(--muted)}
+/* Masaüstü */
+.wide{display:none}
+.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th{text-align:left;color:var(--muted);font-weight:600;font-size:12px}
+.tbl th,.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tbody tr:hover{background:var(--bg)}
+@media(min-width:1000px){
+  main{max-width:1280px;padding:0 24px 32px}
+  .top{padding-left:max(24px,calc((100vw - 1280px)/2 + 24px));padding-right:max(24px,calc((100vw - 1280px)/2 + 24px))}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+  .tabs{justify-content:flex-start} .tabs button{flex:0 0 140px}
+  #rfqList{display:none} .wide{display:block}
+  .cards{grid-template-columns:repeat(3,1fr)}
+  .filters{max-width:560px}
+  .matrix{font-size:14px} .matrix th,.matrix td{padding:10px 16px}
+}

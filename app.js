@@ -144,6 +144,9 @@ function render(d) {
       <dl><dt>Paket</dt><dd>${esc(r.package)} · ${esc(r.package_name)}</dd><dt>RFQ</dt><dd>${fmt(r.rfq_date)}</dd><dt>Kapanış</dt><dd>${fmt(r.closing)}</dd>
       <dt>Bid intent</dt><dd>${esc(r.bid_intent)}</dd><dt>Teklif</dt><dd>${esc(r.offer_status)}${r.offer_date ? ' · ' + fmt(r.offer_date) : ''}</dd>
       ${r.notes ? `<dt>Not</dt><dd>${esc(r.notes)}</dd>` : ''}</dl></div>`).join('') || '<p>Kayıt yok.</p>';
+    $('#rfqTable').innerHTML = '<thead><tr><th>Paket</th><th>Tedarikçi</th><th>Durum</th><th>RFQ</th><th>Kapanış</th><th>Bid intent</th><th>Teklif</th><th>Not</th></tr></thead><tbody>' +
+      rows.map(r => `<tr><td>${esc(r.package)} · ${esc(r.package_name)}</td><td>${esc(r.vendor)}</td><td><span class="pill s-${r.st}">${STATE_TR[r.st]}</span></td>
+        <td>${fmt(r.rfq_date)}</td><td>${fmt(r.closing)}</td><td>${esc(r.bid_intent)}</td><td>${esc(r.offer_status)}${r.offer_date ? ' · ' + fmt(r.offer_date) : ''}</td><td>${esc(r.notes || '')}</td></tr>`).join('') + '</tbody>';
   };
   fp.onchange = drawRfq; $('#fState').onchange = drawRfq; drawRfq();
 
