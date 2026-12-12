@@ -160,5 +160,10 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
   window.scrollTo({top: 0});
 }));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update());
+  // Yeni sürüm devreye girince sayfayı bir kez yenile
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !window.__reloaded) { window.__reloaded = true; location.reload(); } });
+}
 start();
