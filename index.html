@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -27,11 +27,13 @@
 <section id="lock" class="lock" hidden>
   <form id="unlock">
     <h2>Giriş</h2>
-    <p>Veriler şifreli. Bu cihazda bir kez şifre girmen yeterli.</p>
+    <p id="lockMsg">Veriler şifreli. Bu cihazda bir kez giriş yapman yeterli.</p>
+    <input id="who" type="text" autocomplete="given-name" autocapitalize="words" placeholder="Adın" minlength="2" maxlength="40" required>
     <input id="pw" type="password" autocomplete="current-password" placeholder="Şifre" required>
     <label class="chk"><input id="remember" type="checkbox" checked> Bu cihazda hatırla</label>
     <button type="submit">Aç</button>
     <p id="err" class="err" role="alert"></p>
+    <p class="kvkk">Giriş zamanı, adın ve uygulamada kalma süren proje yönetimi tarafından kayıt altına alınır.</p>
   </form>
 </section>
 
@@ -80,8 +82,8 @@
     <div class="legend"><span class="li"><span class="sw s-offer"></span>Teklif </span><span class="li"><span class="sw s-yes"></span>Katılacak </span><span class="li"><span class="sw s-pend"></span>Bekleniyor </span><span class="li"><span class="sw s-no"></span>Katılmıyor </span><span class="li"><span class="sw s-none"></span>RFQ yok</span></div>
   </div>
 
-  <footer><button id="logout" class="link">Bu cihazda çıkış yap</button></footer>
+  <footer><span id="whoami"></span> <button id="logout" class="link">Bu cihazda çıkış yap</button></footer>
 </main>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
