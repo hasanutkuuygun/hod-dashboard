@@ -13,7 +13,7 @@ const STAGES = [
 const KEY_STORE = 'hod-key';
 const USER_STORE = 'hod-user';
 // Giriş takibi: Google Apps Script web app adresi (boşsa kayıt gönderilmez)
-const LOG_URL = '';
+const LOG_URL = 'https://script.google.com/macros/s/AKfycbyCyx_YMiUZ9yIETD49A5YXShA1wL59954CKGsacQwEwsJdF41rv4mXRkgPJhShP_Bv/exec';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
