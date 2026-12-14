@@ -77,6 +77,22 @@ $('#unlock').addEventListener('submit', async e => {
 $('#logout').addEventListener('click', () => { localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE); location.reload(); });
 $('#refresh').addEventListener('click', () => location.reload());
 
+
+// Paket kartı: tedarikçiler duruma göre gruplu
+function vendorBreakdown(rows) {
+  const n = rows.length || 1;
+  const order = ['offer', 'yes', 'pend', 'no'];
+  const bar = order.map(k => { const c = rows.filter(r => r.st === k).length;
+    return c ? `<span class="s-${k}" style="width:${c / n * 100}%"></span>` : ''; }).join('');
+  const groups = order.filter(k => rows.some(r => r.st === k)).map(k => {
+    const g = rows.filter(r => r.st === k);
+    const names = g.map(r => `<span class="chip">${esc(r.vendor)}${k === 'offer' && r.offer_date ? ' · ' + fmt(r.offer_date) : ''}</span>`).join('');
+    return `<div class="grp"><div class="gh"><span class="sw s-${k}"></span>${STATE_TR[k]} <b>${g.length}</b></div><div class="chips">${names}</div></div>`;
+  }).join('');
+  const zero = order.filter(k => !rows.some(r => r.st === k)).map(k => `<span><span class="sw s-${k}"></span>${STATE_TR[k]} 0</span>`).join('');
+  return `<div class="vb"><div class="track">${bar}</div>${groups}${zero ? `<div class="zero">${zero}</div>` : ''}</div>`;
+}
+
 // --- çizim -----------------------------------------------------------------
 let DATA = null;
 function render(d) {
@@ -133,7 +149,8 @@ function render(d) {
       <dl><dt>Disiplin</dt><dd>${esc(p.discipline || '—')}</dd><dt>RFQ</dt><dd>${fmt(p.rfq_date)}</dd>
       <dt>Kapanış</dt><dd>${dl(p.closing)}</dd><dt>Tedarikçi</dt><dd>${rows.length} (${rows.filter(r => r.st === 'offer').length} teklif)</dd>
       ${p.budget_usd != null ? `<dt>Bütçe</dt><dd>${Number(p.budget_usd).toLocaleString('tr-TR')} USD</dd>` : ''}
-      ${p.notes ? `<dt>Not</dt><dd>${esc(p.notes)}</dd>` : ''}</dl></div>`;
+      ${p.notes ? `<dt>Not</dt><dd>${esc(p.notes)}</dd>` : ''}</dl>
+      ${vendorBreakdown(rows)}</div>`;
   }).join('');
 
   const fp = $('#fPkg');

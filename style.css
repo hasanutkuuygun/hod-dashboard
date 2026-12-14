@@ -92,3 +92,12 @@ footer{text-align:center;margin-top:28px}
   .filters{max-width:560px}
   .matrix{font-size:14px} .matrix th,.matrix td{padding:10px 16px}
 }
+.vb{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+.vb .track{height:10px;margin-bottom:2px}
+.grp .gh{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:2px}
+.grp .gh b{color:var(--ink);margin-left:4px}
+.grp.empty{opacity:.55}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{font-size:13px;padding:3px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.none{font-size:13px;color:var(--muted)}
+.zero{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);opacity:.8}
