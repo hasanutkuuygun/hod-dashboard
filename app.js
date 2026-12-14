@@ -86,7 +86,7 @@ function vendorBreakdown(rows) {
     return c ? `<span class="s-${k}" style="width:${c / n * 100}%"></span>` : ''; }).join('');
   const groups = order.filter(k => rows.some(r => r.st === k)).map(k => {
     const g = rows.filter(r => r.st === k);
-    const names = g.map(r => `<span class="chip">${esc(r.vendor)}${k === 'offer' && r.offer_date ? ' · ' + fmt(r.offer_date) : ''}</span>`).join('');
+    const names = g.map(r => `<span class="chip" title="${esc(r.vendor_full || r.vendor)}">${esc(r.vendor)}${k === 'offer' && r.offer_date ? ' · ' + fmt(r.offer_date) : ''}</span>`).join('');
     return `<div class="grp"><div class="gh"><span class="sw s-${k}"></span>${STATE_TR[k]} <b>${g.length}</b></div><div class="chips">${names}</div></div>`;
   }).join('');
   const zero = order.filter(k => !rows.some(r => r.st === k)).map(k => `<span><span class="sw s-${k}"></span>${STATE_TR[k]} 0</span>`).join('');
