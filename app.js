@@ -1,6 +1,6 @@
 'use strict';
 const STAGES = [
-  ['Hazırlık', /not started|planned|hazırl|prep|draft/i],
+  ['Hazırlık', /not started|planned|hazırl|prep|draft|under review|incelem/i],
   ['ITT hazırlanıyor', /itt|tender doc|package prep/i],
   ['RFQ gönderildi', /rfq (issued|sent)|issued|tender (open|issued)/i],
   ['Klarifikasyon', /clarif|klarif|q&a|query/i],
