@@ -11,6 +11,9 @@ const STAGES = [
   ['Sipariş (PO)', /\bpo\b|purchase order|order placed|sipariş|contract signed/i],
 ];
 const KEY_STORE = 'hod-key';
+const USER_STORE = 'hod-user';
+// Giriş takibi: Google Apps Script web app adresi (boşsa kayıt gönderilmez)
+const LOG_URL = 'https://script.google.com/macros/s/AKfycbyCyx_YMiUZ9yIETD49A5YXShA1wL59954CKGsacQwEwsJdF41rv4mXRkgPJhShP_Bv/exec';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -57,24 +60,73 @@ async function start() {
   try { await loadEnc(); } catch (e) { showLock(e.message); return; }
   const saved = localStorage.getItem(KEY_STORE) || sessionStorage.getItem(KEY_STORE);
   if (saved) {
-    try { const s = JSON.parse(saved); if (s.salt === ENC.salt) { render(await decrypt(fromHex(s.k))); return; } } catch {}
+    try { const s = JSON.parse(saved); if (s.salt === ENC.salt) {
+      const data = await decrypt(fromHex(s.k));
+      if (getUser()) { render(data); return; }
+      PENDING = data; showLock('', true); return;   // eski kurulum: sadece isim sor
+    } } catch {}
     localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE);
   }
   showLock();
 }
-function showLock(msg) { $('#app').hidden = true; $('#lock').hidden = false; $('#err').textContent = msg || ''; }
+let PENDING = null;
+function showLock(msg, nameOnly) {
+  $('#app').hidden = true; $('#lock').hidden = false; $('#err').textContent = msg || '';
+  $('#pw').hidden = !!nameOnly; $('#pw').required = !nameOnly; $('#remember').parentElement.hidden = !!nameOnly;
+  if (nameOnly) $('#lockMsg').textContent = 'Devam etmek için adını yaz.';
+  $('#who').value = getUser();
+}
 $('#unlock').addEventListener('submit', async e => {
   e.preventDefault(); $('#err').textContent = '';
+  const who = $('#who').value.trim().replace(/\s+/g, ' ');
+  if (who.length < 2) { $('#err').textContent = 'Adını yaz.'; return; }
+  if (PENDING) { setUser(who); const d = PENDING; PENDING = null; render(d); return; }
   try {
     if (!ENC) await loadEnc();
     const raw = await deriveKey($('#pw').value);
     const data = await decrypt(raw);
     const store = $('#remember').checked ? localStorage : sessionStorage;
     store.setItem(KEY_STORE, JSON.stringify({salt: ENC.salt, k: toHex(raw)}));
-    $('#pw').value = ''; render(data);
+    setUser(who); $('#pw').value = ''; render(data);
   } catch { $('#err').textContent = 'Şifre hatalı.'; }
 });
-$('#logout').addEventListener('click', () => { localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE); location.reload(); });
+$('#logout').addEventListener('click', () => { track('logout'); localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE); localStorage.removeItem(USER_STORE); location.reload(); });
+
+// --- giriş takibi ------------------------------------------------------------
+// Uygulama ön plandayken bir "oturum" sayılır: açılış (open), dakikada bir nabız (ping),
+// arka plana geçiş / kapanış (close). Sheet tarafı oturum süresini bunlardan hesaplar.
+function getUser() { return localStorage.getItem(USER_STORE) || ''; }
+function setUser(u) { localStorage.setItem(USER_STORE, u); }
+let SESSION = null, PING = null;
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function device() {
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Diğer';
+  const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'uygulama' : 'tarayıcı';
+  return os + ' · ' + app;
+}
+function track(event) {
+  if (!LOG_URL || !SESSION || !getUser()) return;
+  const body = JSON.stringify({session: SESSION, user: getUser(), event, ts: new Date().toISOString(), device: device()});
+  try {
+    if (!navigator.sendBeacon || !navigator.sendBeacon(LOG_URL, body))
+      fetch(LOG_URL, {method: 'POST', mode: 'no-cors', keepalive: true, body});
+  } catch {}
+}
+function sessionStart() {
+  if (SESSION) return;
+  SESSION = newId(); track('open');
+  PING = setInterval(() => track('ping'), 60e3);
+}
+function sessionEnd() {
+  if (!SESSION) return;
+  track('close'); clearInterval(PING); SESSION = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if ($('#app').hidden) return;
+  document.visibilityState === 'visible' ? sessionStart() : sessionEnd();
+});
+addEventListener('pagehide', sessionEnd);
 $('#refresh').addEventListener('click', () => location.reload());
 
 
@@ -98,6 +150,8 @@ let DATA = null;
 function render(d) {
   DATA = d;
   $('#lock').hidden = true; $('#app').hidden = false; $('#refresh').hidden = false;
+  $('#whoami').textContent = getUser() + ' ·';
+  if (document.visibilityState === 'visible') sessionStart();
   const ex = new Date(d.exported);
   $('#updated').textContent = 'Excel aktarımı: ' + ex.toLocaleString('tr-TR', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
   const rfq = d.rfq.map(r => ({...r, st: stateOf(r)}));

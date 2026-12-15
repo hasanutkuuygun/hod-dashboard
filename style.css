@@ -59,8 +59,10 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute
 .lock form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:100%;max-width:360px;display:grid;gap:10px}
 .lock h2{margin:0;color:var(--ink);font-size:18px;text-transform:none;letter-spacing:0}
 .lock p{margin:0;color:var(--muted);font-size:14px}
-.lock input[type=password]{padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.lock input[type=password],.lock input[type=text]{padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .lock button{padding:12px;font-size:16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
+.kvkk{font-size:12px!important;opacity:.8}
+#whoami{color:var(--muted);font-size:13px}
 .chk{font-size:14px;color:var(--muted)}
 .err{color:var(--no)!important;min-height:1em}
 footer{text-align:center;margin-top:28px}
