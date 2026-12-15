@@ -103,3 +103,22 @@ footer{text-align:center;margin-top:28px}
 .chip{font-size:13px;padding:3px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
 .none{font-size:13px;color:var(--muted)}
 .zero{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);opacity:.8}
+
+/* Paketler aşamalara göre */
+.stagechart{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sc-head{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}
+.sc-head b{font-size:28px;font-variant-numeric:tabular-nums}
+.sc-head span{color:var(--muted);font-size:13px}
+.sc-row summary{display:grid;grid-template-columns:minmax(118px,200px) 1fr 28px;align-items:center;gap:8px;padding:5px 0;cursor:pointer;list-style:none}
+.sc-row summary::-webkit-details-marker{display:none}
+.sc-row.empty summary{cursor:default;color:var(--muted)}
+.sc-l{font-size:13px;line-height:1.25}
+.sc-l i{font-style:normal;display:inline-block;width:18px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sc-t{height:14px;background:var(--none);border-radius:4px;overflow:hidden}
+.sc-b{display:block;height:100%;background:var(--accent);border-radius:0 4px 4px 0}
+.sc-n{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.sc-row.empty .sc-n{font-weight:400}
+.sc-row[open] summary{font-weight:600}
+.sc-row .chips{padding:2px 0 8px 26px}
+.stagechart .hint{margin:6px 0 0}
+.sc-row summary:hover .sc-b{filter:brightness(1.15)}

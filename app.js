@@ -162,6 +162,23 @@ function render(d) {
     [cnt('offer'), 'Gelen teklif'], [cnt('pend'), 'Yanıt bekleniyor'],
   ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
 
+  // Paket sayısı aşamalara göre (yatay çubuk grafik, satıra dokununca paketler açılır)
+  const byStage = STAGES.map(() => []), unknown = [];
+  d.packages.forEach(p => { const i = stageOf(p.status); (i >= 0 ? byStage[i] : unknown).push(p); });
+  const maxN = Math.max(1, ...byStage.map(a => a.length), unknown.length);
+  const stageRow = (label, num, pk) => {
+    const w = pk.length / maxN * 100;
+    const names = pk.map(p => `<span class="chip">${esc(p.package === 'TBC' ? '' : p.package + ' · ')}${esc(p.name)}</span>`).join('');
+    return `<details class="sc-row${pk.length ? '' : ' empty'}"${pk.length ? '' : ' inert'}><summary>
+      <span class="sc-l">${num ? `<i>${num}</i>` : ''}${esc(label)}</span>
+      <span class="sc-t"><span class="sc-b" style="width:${w}%"></span></span>
+      <b class="sc-n">${pk.length}</b></summary>${pk.length ? `<div class="chips">${names}</div>` : ''}</details>`;
+  };
+  $('#stageChart').innerHTML = `<div class="sc-head"><b>${d.packages.length}</b><span>toplam paket</span></div>` +
+    STAGES.map(([n], i) => stageRow(n, i + 1, byStage[i])).join('') +
+    (unknown.length ? stageRow('Aşama belirlenemedi', '', unknown) : '') +
+    '<p class="hint">Satıra dokun: o aşamadaki paketler açılır.</p>';
+
   // Uyarılar: paket bazında gruplanır
   const al = [];
   for (const p of d.packages) {
