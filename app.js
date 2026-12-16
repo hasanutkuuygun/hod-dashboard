@@ -145,6 +145,81 @@ function vendorBreakdown(rows) {
   return `<div class="vb"><div class="track">${bar}</div>${groups}${zero ? `<div class="zero">${zero}</div>` : ''}</div>`;
 }
 
+// --- Paketler sekmesi: çoklu seçimli filtreler (paket, firma, durum) ----------
+// Aynı filtre içinde seçilenler "veya", farklı filtreler arasında "ve" ile birleşir.
+// Durum filtresinde iki grup var: paketin Excel durumu ve tedarikçinin yanıt durumu.
+const PF_STORE = 'hod-pkg-filters';
+const PF = (() => { try { const o = JSON.parse(localStorage.getItem(PF_STORE)) || {};
+  return {pkg: new Set(o.pkg), vendor: new Set(o.vendor), pstat: new Set(o.pstat), vst: new Set(o.vst)}; }
+  catch { return {pkg: new Set(), vendor: new Set(), pstat: new Set(), vst: new Set()}; } })();
+const savePF = () => localStorage.setItem(PF_STORE, JSON.stringify(Object.fromEntries(Object.entries(PF).map(([k, v]) => [k, [...v]]))));
+const pkgKey = p => p.package + '|' + p.name;   // TBC kodlu paketler aynı kodu paylaşıyor
+
+function drawPackages(d, rfq) {
+  const pkgOpts = d.packages.map(p => [pkgKey(p), (p.package === 'TBC' ? '' : p.package + ' · ') + p.name]);
+  const vendors = [...new Map(rfq.map(r => [r.vendor_id, r])).values()]
+    .map(r => [r.vendor_id, r.vendor, rfq.filter(x => x.vendor_id === r.vendor_id).length, r.vendor_full])
+    .sort((a, b) => a[1].localeCompare(b[1], 'tr'));
+  const pstats = [...new Set(d.packages.map(p => p.status || '—'))];
+  // Seçili ama artık veride olmayan değerleri temizle
+  const keep = (set, vals) => [...set].forEach(v => { if (!vals.includes(v)) set.delete(v); });
+  keep(PF.pkg, pkgOpts.map(o => o[0])); keep(PF.vendor, vendors.map(v => v[0])); keep(PF.pstat, pstats); keep(PF.vst, Object.keys(STATE_TR));
+
+  const box = (f, v, label, extra = '', title = '') => `<label class="ms-o"${title ? ` title="${esc(title)}"` : ''}><input type="checkbox" data-f="${f}" value="${esc(v)}"${PF[f].has(v) ? ' checked' : ''}><span>${esc(label)}</span>${extra}</label>`;
+  const bar = $('#pkgFilters');
+  bar.querySelector('[data-f=pkg] .ms-pop').innerHTML = pkgOpts.map(([k, l]) => box('pkg', k, l)).join('');
+  bar.querySelector('[data-f=vendor] .ms-opts').innerHTML = vendors.map(([id, n, c, full]) => box('vendor', id, n, `<em>${c}</em>`, full)).join('');
+  bar.querySelector('[data-f=status] .ms-pop').innerHTML =
+    '<div class="ms-g">Paket durumu</div>' + pstats.map(s => box('pstat', s, s)).join('') +
+    '<div class="ms-g">Tedarikçi yanıtı</div>' + Object.entries(STATE_TR).map(([k, l]) => box('vst', k, l, '', '') .replace('<span>', `<span><span class="sw s-${k}"></span>`)).join('');
+
+  const draw = () => {
+    const vf = PF.vendor.size || PF.vst.size;
+    const rowOk = r => (!PF.vendor.size || PF.vendor.has(r.vendor_id)) && (!PF.vst.size || PF.vst.has(r.st));
+    const shown = d.packages.map(p => {
+      const all = rfq.filter(r => r.package === p.package);
+      return {p, all, rows: vf ? all.filter(rowOk) : all};
+    }).filter(({p, rows}) => (!PF.pkg.size || PF.pkg.has(pkgKey(p))) && (!PF.pstat.size || PF.pstat.has(p.status || '—')) && (!vf || rows.length));
+
+    const dl = closing => closing ? `${fmt(closing)} (${daysTo(closing) >= 0 ? daysTo(closing) + ' gün kaldı' : -daysTo(closing) + ' gün geçti'})` : '—';
+    $('#pkgList').innerHTML = shown.map(({p, all, rows}) => `<div class="card"><div class="h"><b>${esc(p.package)} · ${esc(p.name)}</b><span class="pill" style="background:var(--accent)">${esc(p.status || '—')}</span></div>
+      <dl><dt>Disiplin</dt><dd>${esc(p.discipline || '—')}</dd><dt>RFQ</dt><dd>${fmt(p.rfq_date)}</dd>
+      <dt>Kapanış</dt><dd>${dl(p.closing)}</dd><dt>Tedarikçi</dt><dd>${all.length} (${all.filter(r => r.st === 'offer').length} teklif)</dd>
+      ${p.budget_usd != null ? `<dt>Bütçe</dt><dd>${Number(p.budget_usd).toLocaleString('tr-TR')} USD</dd>` : ''}
+      ${p.notes ? `<dt>Not</dt><dd>${esc(p.notes)}</dd>` : ''}</dl>
+      ${vf ? `<p class="fnote">Filtre: ${rows.length}/${all.length} tedarikçi gösteriliyor</p>` : ''}
+      ${vendorBreakdown(rows)}</div>`).join('') || '<p class="none">Bu filtrelere uyan paket yok.</p>';
+
+    // Özet satırı: seçili değerler çip olarak, × ile tek tek kaldırılır
+    const lbl = {pkg: k => pkgOpts.find(o => o[0] === k)?.[1], vendor: k => vendors.find(v => v[0] === k)?.[1], pstat: k => k, vst: k => STATE_TR[k]};
+    const chips = Object.entries(PF).flatMap(([f, set]) => [...set].map(v => `<button class="fchip" data-f="${f}" data-v="${esc(v)}">${esc(lbl[f](v))} ×</button>`)).join('');
+    $('#pkgFsum').innerHTML = `<span>${shown.length}/${d.packages.length} paket</span>${chips}${chips ? '<button class="link" id="pfClear">Filtreleri temizle</button>' : ''}`;
+    bar.querySelectorAll('.ms').forEach(m => {
+      const n = m.dataset.f === 'status' ? PF.pstat.size + PF.vst.size : PF[m.dataset.f].size;
+      m.querySelector('summary i').textContent = n ? n : '';
+      m.classList.toggle('on', n > 0);
+    });
+  };
+
+  bar.onchange = e => { const c = e.target; if (c.type !== 'checkbox') return;
+    c.checked ? PF[c.dataset.f].add(c.value) : PF[c.dataset.f].delete(c.value); savePF(); draw(); };
+  bar.oninput = e => { if (!e.target.classList.contains('ms-q')) return;
+    const q = e.target.value.toLocaleLowerCase('tr');
+    e.target.nextElementSibling.querySelectorAll('.ms-o').forEach(o => o.hidden = !o.textContent.toLocaleLowerCase('tr').includes(q) && !(o.title || '').toLocaleLowerCase('tr').includes(q)); };
+  $('#pkgFsum').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'pfClear') Object.values(PF).forEach(s => s.clear()); else PF[b.dataset.f].delete(b.dataset.v);
+    bar.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = PF[c.dataset.f].has(c.value));
+    savePF(); draw();
+  };
+  draw();
+}
+// Açılır listeler: biri açılınca diğerleri kapanır, dışarı dokununca kapanır
+document.querySelectorAll('.ms').forEach(m => m.addEventListener('toggle', () => {
+  if (m.open) document.querySelectorAll('.ms').forEach(o => { if (o !== m) o.open = false; });
+}));
+document.addEventListener('click', e => { if (!e.target.closest('.ms')) document.querySelectorAll('.ms[open]').forEach(m => m.open = false); });
+
 // --- çizim -----------------------------------------------------------------
 let DATA = null;
 function render(d) {
@@ -213,16 +288,7 @@ function render(d) {
     return `<div class="bar"><div class="t"><span>${esc(p.package)} · ${esc(p.name)}</span><span>${rows.filter(r => r.st === 'offer').length}/${rows.length} teklif</span></div><div class="track">${seg}</div></div>`;
   }).join('');
 
-  $('#pkgList').innerHTML = d.packages.map(p => {
-    const rows = rfq.filter(r => r.package === p.package);
-    const dl = closing => closing ? `${fmt(closing)} (${daysTo(closing) >= 0 ? daysTo(closing) + ' gün kaldı' : -daysTo(closing) + ' gün geçti'})` : '—';
-    return `<div class="card"><div class="h"><b>${esc(p.package)} · ${esc(p.name)}</b><span class="pill" style="background:var(--accent)">${esc(p.status || '—')}</span></div>
-      <dl><dt>Disiplin</dt><dd>${esc(p.discipline || '—')}</dd><dt>RFQ</dt><dd>${fmt(p.rfq_date)}</dd>
-      <dt>Kapanış</dt><dd>${dl(p.closing)}</dd><dt>Tedarikçi</dt><dd>${rows.length} (${rows.filter(r => r.st === 'offer').length} teklif)</dd>
-      ${p.budget_usd != null ? `<dt>Bütçe</dt><dd>${Number(p.budget_usd).toLocaleString('tr-TR')} USD</dd>` : ''}
-      ${p.notes ? `<dt>Not</dt><dd>${esc(p.notes)}</dd>` : ''}</dl>
-      ${vendorBreakdown(rows)}</div>`;
-  }).join('');
+  drawPackages(d, rfq);
 
   const fp = $('#fPkg');
   fp.innerHTML = '<option value="">Tüm paketler</option>' + d.packages.map(p => `<option value="${esc(p.package)}">${esc(p.package)} · ${esc(p.name)}</option>`).join('');
