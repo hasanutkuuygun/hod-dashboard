@@ -122,3 +122,27 @@ footer{text-align:center;margin-top:28px}
 .sc-row .chips{padding:2px 0 8px 26px}
 .stagechart .hint{margin:6px 0 0}
 .sc-row summary:hover .sc-b{filter:brightness(1.15)}
+
+/* Paketler: çoklu seçimli filtreler */
+.msbar{display:flex;gap:8px;flex-wrap:wrap}
+.ms{position:relative;flex:1 1 0;min-width:96px}
+.ms summary{list-style:none;cursor:pointer;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;display:flex;align-items:center;gap:6px}
+.ms summary::-webkit-details-marker{display:none}
+.ms summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+.ms summary i{font-style:normal;font-size:12px;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;background:var(--accent);color:#fff;padding:0 5px}
+.ms summary i:empty{display:none}
+.ms.on summary{border-color:var(--accent)}
+.ms-pop{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:min(320px,90vw);max-height:60vh;overflow:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px #0003}
+.ms[data-f=status] .ms-pop{right:0;left:auto}
+.ms-q{width:100%;padding:8px 10px;margin-bottom:4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px}
+.ms-o{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;font-size:14px;cursor:pointer}
+.ms-o:hover{background:var(--bg)}
+.ms-o input{width:17px;height:17px;margin:0;accent-color:var(--accent)}
+.ms-o em{margin-left:auto;font-style:normal;font-size:12px;color:var(--muted)}
+.ms-g{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:8px 8px 2px}
+.fsum{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 2px 4px;font-size:13px;color:var(--muted)}
+.fsum>span{margin-right:4px}
+.fchip{font-size:13px;padding:3px 9px;border-radius:999px;border:1px solid var(--accent);background:var(--card);color:var(--ink);cursor:pointer}
+.fnote{margin:10px 0 -4px;font-size:12px;color:var(--accent)}
+@media(min-width:1000px){.msbar{max-width:720px}}

@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
 <header class="top">
@@ -62,7 +62,15 @@
     </div></div>
   </div>
 
-  <div class="tab" id="tab-paketler" hidden><div id="pkgList" class="cards"></div></div>
+  <div class="tab" id="tab-paketler" hidden>
+    <div class="msbar" id="pkgFilters">
+      <details class="ms" data-f="pkg"><summary>Paket <i></i></summary><div class="ms-pop"></div></details>
+      <details class="ms" data-f="vendor"><summary>Firma <i></i></summary><div class="ms-pop"><input type="search" class="ms-q" placeholder="Firma ara"><div class="ms-opts"></div></div></details>
+      <details class="ms" data-f="status"><summary>Durum <i></i></summary><div class="ms-pop"></div></details>
+    </div>
+    <div class="fsum" id="pkgFsum"></div>
+    <div id="pkgList" class="cards"></div>
+  </div>
 
   <div class="tab" id="tab-rfq" hidden>
     <div class="filters">
@@ -86,6 +94,6 @@
 
   <footer><span id="whoami"></span> <button id="logout" class="link">Bu cihazda çıkış yap</button></footer>
 </main>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
