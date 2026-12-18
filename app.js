@@ -90,7 +90,7 @@ $('#unlock').addEventListener('submit', async e => {
     setUser(who); $('#pw').value = ''; render(data);
   } catch { $('#err').textContent = 'Şifre hatalı.'; }
 });
-$('#logout').addEventListener('click', () => { track('logout'); localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE); localStorage.removeItem(USER_STORE); location.reload(); });
+$('#logout').addEventListener('click', () => { track('logout'); clearInterval(PING); SESSION = null; sessionStorage.removeItem(SES_STORE); localStorage.removeItem(KEY_STORE); sessionStorage.removeItem(KEY_STORE); localStorage.removeItem(USER_STORE); location.reload(); });
 
 // --- giriş takibi ------------------------------------------------------------
 // Uygulama ön plandayken bir "oturum" sayılır: açılış (open), dakikada bir nabız (ping),
@@ -113,13 +113,21 @@ function track(event) {
       fetch(LOG_URL, {method: 'POST', mode: 'no-cors', keepalive: true, body});
   } catch {}
 }
+// Sayfa yenilenince (güncelleme, açılışta çift yükleme) ya da 60 sn içinde geri dönülünce
+// aynı oturum devam eder; böylece Sheet'te boş, kısa oturum satırları birikmez.
+const SES_STORE = 'hod-session', RESUME_MS = 60e3;
 function sessionStart() {
   if (SESSION) return;
-  SESSION = newId(); track('open');
-  PING = setInterval(() => track('ping'), 60e3);
+  let prev = null;
+  try { prev = JSON.parse(sessionStorage.getItem(SES_STORE)); } catch {}
+  SESSION = prev && Date.now() - prev.t < RESUME_MS ? prev.id : newId();
+  sessionStorage.setItem(SES_STORE, JSON.stringify({id: SESSION, t: Date.now()}));
+  track('open');
+  PING = setInterval(() => { track('ping'); sessionStorage.setItem(SES_STORE, JSON.stringify({id: SESSION, t: Date.now()})); }, 60e3);
 }
 function sessionEnd() {
   if (!SESSION) return;
+  sessionStorage.setItem(SES_STORE, JSON.stringify({id: SESSION, t: Date.now()}));
   track('close'); clearInterval(PING); SESSION = null;
 }
 document.addEventListener('visibilitychange', () => {
