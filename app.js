@@ -175,19 +175,42 @@ function drawPackages(d, rfq) {
 
   const box = (f, v, label, extra = '', title = '') => `<label class="ms-o"${title ? ` title="${esc(title)}"` : ''}><input type="checkbox" data-f="${f}" value="${esc(v)}"${PF[f].has(v) ? ' checked' : ''}><span>${esc(label)}</span>${extra}</label>`;
   const bar = $('#pkgFilters');
-  bar.querySelector('[data-f=pkg] .ms-pop').innerHTML = pkgOpts.map(([k, l]) => box('pkg', k, l)).join('');
-  bar.querySelector('[data-f=vendor] .ms-opts').innerHTML = vendors.map(([id, n, c, full]) => box('vendor', id, n, `<em>${c}</em>`, full)).join('');
-  bar.querySelector('[data-f=status] .ms-pop').innerHTML =
-    '<div class="ms-g">Paket durumu</div>' + pstats.map(s => box('pstat', s, s)).join('') +
-    '<div class="ms-g">Tedarikçi yanıtı</div>' + Object.entries(STATE_TR).map(([k, l]) => box('vst', k, l, '', '') .replace('<span>', `<span><span class="sw s-${k}"></span>`)).join('');
+  const cnt = n => `<em>${n}</em>`;
+
+  // Seçenekler birbirine bağlı: her filtrenin listesi, DİĞER filtrelerin seçimine uyan veriden çıkar
+  // (ör. P0001 seçiliyse Firma listesinde yalnız P0001'e RFQ gönderilen firmalar kalır).
+  // Seçili bir değer veriyle eşleşmese de listede kalır ki kaldırılabilsin.
+  const pkgOk = (p, skip) => (skip === 'pkg' || !PF.pkg.size || PF.pkg.has(pkgKey(p))) && (skip === 'pstat' || !PF.pstat.size || PF.pstat.has(p.status || '—'));
+  const rowOk = (r, skip) => (skip === 'vendor' || !PF.vendor.size || PF.vendor.has(r.vendor_id)) && (skip === 'vst' || !PF.vst.size || PF.vst.has(r.st));
+  const rowFilterOn = skip => (skip !== 'vendor' && PF.vendor.size) || (skip !== 'vst' && PF.vst.size);
+  const pkgRows = p => rfq.filter(r => r.package === p.package);
+  // skip filtresi hariç diğer tüm filtrelere uyan paketler ve onların eşleşen satırları
+  const facet = skip => d.packages.filter(p => pkgOk(p, skip)).map(p => ({p, rows: pkgRows(p).filter(r => rowOk(r, skip))}))
+    .filter(x => !rowFilterOn(skip) || x.rows.length);
+  const vis = (f, v, n) => n > 0 || PF[f].has(v);
+  const drawOptions = () => {
+    const fp = facet('pkg');
+    bar.querySelector('[data-f=pkg] .ms-pop').innerHTML = pkgOpts.map(([k, l]) => {
+      const x = fp.find(x => pkgKey(x.p) === k); const n = x ? x.rows.length : 0;
+      return vis('pkg', k, x ? 1 : 0) ? box('pkg', k, l, x ? cnt(n) : cnt(0)) : ''; }).join('') || '<p class="ms-empty">Seçenek yok</p>';
+    const fv = facet('vendor').flatMap(x => x.rows);
+    const vopts = vendors.map(([id, n, , full]) => { const c = new Set(fv.filter(r => r.vendor_id === id).map(r => r.package)).size;
+      return vis('vendor', id, c) ? box('vendor', id, n, cnt(c), full) : ''; }).join('');
+    const vq = bar.querySelector('.ms-q');
+    bar.querySelector('[data-f=vendor] .ms-opts').innerHTML = vopts || '<p class="ms-empty">Seçenek yok</p>';
+    if (vq.value) vq.dispatchEvent(new Event('input', {bubbles: true}));
+    const fs = facet('pstat'), fr = facet('vst').flatMap(x => x.rows);
+    const ps = pstats.map(st => { const c = fs.filter(x => (x.p.status || '—') === st).length; return vis('pstat', st, c) ? box('pstat', st, st, cnt(c)) : ''; }).join('');
+    const vs = Object.entries(STATE_TR).map(([k, l]) => { const c = fr.filter(r => r.st === k).length;
+      return vis('vst', k, c) ? box('vst', k, l, cnt(c)).replace('<span>', `<span><span class="sw s-${k}"></span>`) : ''; }).join('');
+    bar.querySelector('[data-f=status] .ms-pop').innerHTML =
+      (ps ? '<div class="ms-g">Paket durumu</div>' + ps : '') + (vs ? '<div class="ms-g">Tedarikçi yanıtı</div>' + vs : '') || '<p class="ms-empty">Seçenek yok</p>';
+  };
 
   const draw = () => {
+    drawOptions();
     const vf = PF.vendor.size || PF.vst.size;
-    const rowOk = r => (!PF.vendor.size || PF.vendor.has(r.vendor_id)) && (!PF.vst.size || PF.vst.has(r.st));
-    const shown = d.packages.map(p => {
-      const all = rfq.filter(r => r.package === p.package);
-      return {p, all, rows: vf ? all.filter(rowOk) : all};
-    }).filter(({p, rows}) => (!PF.pkg.size || PF.pkg.has(pkgKey(p))) && (!PF.pstat.size || PF.pstat.has(p.status || '—')) && (!vf || rows.length));
+    const shown = facet(null).map(({p, rows}) => ({p, rows, all: pkgRows(p)}));
 
     const dl = closing => closing ? `${fmt(closing)} (${daysTo(closing) >= 0 ? daysTo(closing) + ' gün kaldı' : -daysTo(closing) + ' gün geçti'})` : '—';
     $('#pkgList').innerHTML = shown.map(({p, all, rows}) => `<div class="card"><div class="h"><b>${esc(p.package)} · ${esc(p.name)}</b><span class="pill" style="background:var(--accent)">${esc(p.status || '—')}</span></div>
@@ -217,7 +240,6 @@ function drawPackages(d, rfq) {
   $('#pkgFsum').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'pfClear') Object.values(PF).forEach(s => s.clear()); else PF[b.dataset.f].delete(b.dataset.v);
-    bar.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = PF[c.dataset.f].has(c.value));
     savePF(); draw();
   };
   draw();
