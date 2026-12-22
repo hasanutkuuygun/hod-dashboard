@@ -21,6 +21,9 @@ const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 const day = s => s ? new Date(s + 'T00:00:00') : null;
 const fmt = s => s ? day(s).toLocaleDateString('tr-TR', {day:'2-digit', month:'short', year:'numeric'}) : '—';
 const daysTo = s => Math.round((day(s) - today()) / 864e5);
+// Teklif geldi ama doküman eksik: Offer Status "Offer received – incomplete"; son tarih notlardaki "by GG.AA.YYYY"
+const isIncomplete = r => /incomplete|eksik/i.test(r.offer_status || '');
+const docDue = r => { const m = /by (\d{2})\.(\d{2})\.(\d{4})/i.exec(r.notes || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 
 function stateOf(r) {
   if (r.offer_date) return 'offer';
@@ -146,7 +149,7 @@ function vendorBreakdown(rows) {
     return c ? `<span class="s-${k}" style="width:${c / n * 100}%"></span>` : ''; }).join('');
   const groups = order.filter(k => rows.some(r => r.st === k)).map(k => {
     const g = rows.filter(r => r.st === k);
-    const names = g.map(r => `<span class="chip" title="${esc(r.vendor_full || r.vendor)}">${esc(r.vendor)}${k === 'offer' && r.offer_date ? ' · ' + fmt(r.offer_date) : ''}</span>`).join('');
+    const names = g.map(r => `<span class="chip" title="${esc(r.vendor_full || r.vendor)}">${esc(r.vendor)}${k === 'offer' && r.offer_date ? ' · ' + fmt(r.offer_date) : ''}${isIncomplete(r) ? ' · eksik doküman' : ''}</span>`).join('');
     return `<div class="grp"><div class="gh"><span class="sw s-${k}"></span>${STATE_TR[k]} <b>${g.length}</b></div><div class="chips">${names}</div></div>`;
   }).join('');
   const zero = order.filter(k => !rows.some(r => r.st === k)).map(k => `<span><span class="sw s-${k}"></span>${STATE_TR[k]} 0</span>`).join('');
@@ -296,6 +299,10 @@ function render(d) {
     if (late.length) al.push(['red', `<b>${esc(p.package)}</b> kapanış geçti, teklif yok (${late.length}): ${names(late)}`]);
     if (soon.length) al.push(['', `<b>${esc(p.package)}</b> kapanışa ${daysTo(soon[0].closing)} gün (${fmt(soon[0].closing)}), ${soon.length} teklif bekleniyor`]);
     if (intent.length) al.push(['', `<b>${esc(p.package)}</b> katılım teyidi 48 saati geçti (${intent.length}): ${names(intent)}`]);
+    for (const r of rows.filter(isIncomplete)) {
+      const due = docDue(r), over = due && daysTo(due) < 0;
+      al.push([over ? 'red' : '', `<b>${esc(p.package)}</b> ${esc(r.vendor)}: teklif geldi, doküman eksik${due ? (over ? ` (son tarih ${fmt(due)} geçti)` : ` (son tarih ${fmt(due)})`) : ''}`]);
+    }
   }
   $('#alerts').innerHTML = al.length ? al.map(([c, t]) => `<li class="${c}">${t}</li>`).join('') : '<li class="ok">Açık uyarı yok.</li>';
 
